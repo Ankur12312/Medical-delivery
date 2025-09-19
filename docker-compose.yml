@@ -1,0 +1,126 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: medicine_delivery_db
+    environment:
+      POSTGRES_DB: medicine_delivery
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+    networks:
+      - medicine_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: medicine_delivery_redis
+    ports:
+      - "6379:6379"
+    networks:
+      - medicine_network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: medicine_delivery_backend
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/medicine_delivery
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-key}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-jwt-secret-key}
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY}
+      FLASK_ENV: development
+    volumes:
+      - ./backend:/app
+      - uploads:/app/uploads
+    ports:
+      - "5000:5000"
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - medicine_network
+    command: gunicorn -b 0.0.0.0:5000 app:create_app() --reload
+
+  celery_worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: medicine_delivery_celery
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/medicine_delivery
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./backend:/app
+      - uploads:/app/uploads
+    depends_on:
+      - postgres
+      - redis
+      - backend
+    networks:
+      - medicine_network
+    command: celery -A celery_app.celery_app worker --loglevel=info
+
+  celery_beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: medicine_delivery_beat
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/medicine_delivery
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./backend:/app
+    depends_on:
+      - postgres
+      - redis
+      - backend
+    networks:
+      - medicine_network
+    command: celery -A celery_app.celery_app beat --loglevel=info
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: medicine_delivery_frontend
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    ports:
+      - "3000:3000"
+    networks:
+      - medicine_network
+    environment:
+      - REACT_APP_API_URL=http://localhost:5000/api
+    depends_on:
+      - backend
+    command: npm start
+
+  nginx:
+    image: nginx:alpine
+    container_name: medicine_delivery_nginx
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/nginx.conf
+      - ./docker/default.conf:/etc/nginx/conf.d/default.conf
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+      - frontend
+    networks:
+      - medicine_network
+
+volumes:
+  postgres_data:
+  uploads:
+
+networks:
+  medicine_network:
+    driver: bridge
