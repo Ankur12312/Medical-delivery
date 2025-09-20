@@ -47,7 +47,7 @@ def create_app(config_name='default'):
     @jwt_required()
     def upload_prescription():
         try:
-            current_user_id = get_jwt_identity()
+            current_user_id = int(get_jwt_identity())
             print(f"Upload request from user: {current_user_id}")
             print(f"Request files: {request.files}")
             print(f"App config ALLOWED_EXTENSIONS: {app.config.get('ALLOWED_EXTENSIONS')}")
@@ -168,7 +168,7 @@ def create_app(config_name='default'):
     @jwt_required()
     def get_prescriptions():
         try:
-            current_user_id = get_jwt_identity()
+            current_user_id = int(get_jwt_identity())
             page = request.args.get('page', 1, type=int)
             per_page = request.args.get('per_page', 10, type=int)
 
@@ -203,7 +203,7 @@ def create_app(config_name='default'):
     @jwt_required()
     def get_prescription_details(prescription_id):
         try:
-            current_user_id = get_jwt_identity()
+            current_user_id = int(get_jwt_identity())
             prescription = Prescription.query.filter_by(
                 id=prescription_id,
                 patient_id=current_user_id
@@ -246,7 +246,7 @@ def create_app(config_name='default'):
     @jwt_required()
     def create_order():
         try:
-            current_user_id = get_jwt_identity()
+            current_user_id = int(get_jwt_identity())
             data = request.get_json()
 
             # Validate required fields
@@ -345,7 +345,7 @@ def create_app(config_name='default'):
     @jwt_required()
     def get_orders():
         try:
-            current_user_id = get_jwt_identity()
+            current_user_id = int(get_jwt_identity())
             page = request.args.get('page', 1, type=int)
             per_page = request.args.get('per_page', 10, type=int)
             status = request.args.get('status')
@@ -389,7 +389,7 @@ def create_app(config_name='default'):
     @jwt_required()
     def track_order(order_number):
         try:
-            current_user_id = get_jwt_identity()
+            current_user_id = int(get_jwt_identity())
             order = Order.query.filter_by(
                 order_number=order_number,
                 customer_id=current_user_id
@@ -416,7 +416,7 @@ def create_app(config_name='default'):
     @jwt_required()
     def create_reminder():
         try:
-            current_user_id = get_jwt_identity()
+            current_user_id = int(get_jwt_identity())
             data = request.get_json()
 
             # Validate required fields
@@ -475,7 +475,7 @@ def create_app(config_name='default'):
     @jwt_required()
     def get_reminders():
         try:
-            current_user_id = get_jwt_identity()
+            current_user_id = int(get_jwt_identity())
             active_only = request.args.get('active_only', 'true').lower() == 'true'
 
             query = Reminder.query.filter_by(user_id=current_user_id)
@@ -495,7 +495,7 @@ def create_app(config_name='default'):
     @jwt_required()
     def delete_reminder(reminder_id):
         try:
-            current_user_id = get_jwt_identity()
+            current_user_id = int(get_jwt_identity())
             reminder = Reminder.query.filter_by(
                 id=reminder_id,
                 user_id=current_user_id
